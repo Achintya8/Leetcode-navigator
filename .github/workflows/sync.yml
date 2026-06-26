@@ -1,0 +1,16 @@
+name: Sync LeetCode Navigator
+
+on:
+  push:
+    branches:
+      - main # Change to your default branch if different
+
+jobs:
+  trigger-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send Sync Request
+        run: |
+          curl -X POST "${{ secrets.NAVIGATOR_API_URL }}/api/sync/webhook" \
+            -H "Content-Type: application/json" \
+            -d '{"ref": "${{ github.ref }}"}'

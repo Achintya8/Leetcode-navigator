@@ -1,0 +1,23 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-slate-50 text-zinc-900 font-sans;
+  }
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-zinc-100/50 rounded-full;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply bg-zinc-300 hover:bg-zinc-400 rounded-full transition-colors;
+}
