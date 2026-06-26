@@ -357,10 +357,21 @@ export const parseJavaFile = (
     }
   }
 
-  // 3. Filename fallback (e.g. 0001-two-sum.java)
+  // 3. Path segment and filename fallbacks (e.g. 0001-two-sum.java or 1250-longest-common-subsequence/longest-common-subsequence.java)
   if (!problemNumber || !title) {
+    // 3a. Scan all path components (directories + filename) for leading digits
+    const segments = filePath.split(/[/\\]/);
+    for (const segment of segments) {
+      const segmentMatch = segment.match(/^(\d+)/);
+      if (segmentMatch) {
+        if (!problemNumber) {
+          problemNumber = parseInt(segmentMatch[1], 10);
+        }
+        break;
+      }
+    }
+
     const fileBase = filename.replace(/\.java$/i, '');
-    // Matches leading numbers, e.g. "0001-two-sum" or "141_linked_list"
     const numberMatch = fileBase.match(/^(\d+)[-_]?/);
 
     if (numberMatch) {
@@ -377,9 +388,17 @@ export const parseJavaFile = (
           .trim();
       }
     } else {
-      // CamelCase filenames, e.g., "TwoSum.java"
+      // CamelCase or kebab-case filenames without leading numbers, e.g., "TwoSum.java" or "longest-common-subsequence.java"
       if (!title) {
-        title = fileBase.replace(/([A-Z])/g, ' $1').trim();
+        if (fileBase.includes('-') || fileBase.includes('_')) {
+          title = fileBase
+            .split(/[-_]+/)
+            .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+            .join(' ')
+            .trim();
+        } else {
+          title = fileBase.replace(/([A-Z])/g, ' $1').trim();
+        }
       }
     }
   }
@@ -389,7 +408,14 @@ export const parseJavaFile = (
     title = filename.replace(/\.java$/i, '');
   }
   if (!problemNumber) {
-    problemNumber = 9999; // Fallback number
+    // Auto increment fallback sequence or tag mapping rather than single static 9999
+    // Since problemNumber is unique index in DB, we can use a hash-based unique number
+    // to avoid key duplication for files missing numbers
+    let hash = 0;
+    for (let i = 0; i < filePath.length; i++) {
+      hash = filePath.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    problemNumber = Math.abs(hash % 1000000) + 10000; // Generate safe unique number >= 10000
   }
 
   // Auto generate a template visualization config based on tags/topics

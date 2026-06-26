@@ -67,21 +67,25 @@ export const syncGithubSubmissions = async (
 
     if (onProgress) onProgress(`Found ${javaFiles.length} Java files in repo. Checking for updates...`);
 
+    const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
     // 3. Process files
     for (const file of javaFiles) {
       const filePath = file.path!;
       const fileSha = file.sha!;
 
       try {
-        // Check if file is already synced and unchanged
-        const existingProblem = await Problem.findOne({ filePath });
+        // Check if file is already synced by path
+        let existingProblem = await Problem.findOne({ filePath });
 
         if (existingProblem && existingProblem.githubSha === fileSha) {
           // File is unchanged, skip download
           continue;
         }
 
-        // Fetch file blob content (handles rate limits, will throw on rate limits so Bull retries)
+        // Space out calls slightly (150ms delay) to avoid hitting GitHub API abuse limits
+        await sleep(150);
+
         if (onProgress) onProgress(`Downloading ${filePath}...`);
         const { data: blobData } = await octokit.git.getBlob({
           owner: OWNER,
@@ -95,13 +99,19 @@ export const syncGithubSubmissions = async (
         // Parse problem metadata and code
         const parsed = parseJavaFile(fileContent, filePath);
 
+        // If not found by path, check if another problem already exists with the same number (e.g. seed data)
+        if (!existingProblem) {
+          existingProblem = await Problem.findOne({ problemNumber: parsed.problemNumber });
+        }
+
         if (existingProblem) {
-          // Update problem (retain custom lists, notes, and stars, but update title, diff, code, tags, sha)
+          // Update problem (retain custom lists, notes, and stars, but update fields)
           existingProblem.title = parsed.title;
           existingProblem.problemNumber = parsed.problemNumber;
           existingProblem.difficulty = parsed.difficulty;
           existingProblem.topics = parsed.topics;
           existingProblem.sourceCode = parsed.sourceCode;
+          existingProblem.filePath = filePath; // update path in case it changed or was seed data
           existingProblem.githubSha = fileSha;
           existingProblem.lastSyncedAt = new Date();
 
